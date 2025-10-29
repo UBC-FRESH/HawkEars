@@ -85,15 +85,36 @@ class BaseClass:
 
     # init self.occur_db, self.all_counties and self.occurrence_species
     def init_occurrence_info(self):
-        self.occur_db = occurrence_db.Occurrence_DB(path=os.path.join("data", f"{cfg.infer.occurrence_db}.db"))
-        self.all_counties = self.occur_db.get_all_counties()
+        db_path = os.path.join("data", f"{cfg.infer.occurrence_db}.db")
+        if not os.path.exists(db_path):
+            logging.warning(f"Occurrence database not found at {db_path}; disabling location-based filtering.")
+            self.occur_db = None
+            self.all_counties = []
+            self.occurrence_species = set()
+            if hasattr(self, "check_occurrence") and self.check_occurrence:
+                self.check_occurrence = False
+            return
+
+        self.occur_db = occurrence_db.Occurrence_DB(path=db_path)
+        if self.occur_db.conn is None:
+            logging.warning(f"Unable to open occurrence database at {db_path}; disabling location-based filtering.")
+            self.all_counties = []
+            self.occurrence_species = set()
+            if hasattr(self, "check_occurrence") and self.check_occurrence:
+                self.check_occurrence = False
+            return
+
+        self.all_counties = self.occur_db.get_all_counties() or []
         self.occurrence_species = set()
-        results = self.occur_db.get_all_species()
+        results = self.occur_db.get_all_species() or []
         for r in results:
             self.occurrence_species.add(r.name)
 
     # cache species occurrence data for performance
     def get_occurrences(self, county_id, class_name):
+        if self.occur_db is None:
+            return []
+
         if county_id not in self.occurrences:
             self.occurrences[county_id] = {}
 
@@ -120,6 +141,8 @@ class BaseClass:
                 occurrence = [0 for i in range(48)] # eBird uses 4 weeks per month
                 for county in counties:
                     results = self.get_occurrences(county.id, class_info.name)
+                    if not results:
+                        continue
                     for i in range(len(results)):
                         # for each week use the maximum of it and the adjacent weeks
                         occurrence[i] = max(max(results[i].value, results[(i + 1) % 48].value), results[(i - 1) % 48].value)
@@ -185,7 +208,7 @@ class Initializer(BaseClass):
             return file_list
         else:
             logging.error(f"Error: {input_path} is not a directory or an audio file")
-            quit()
+            raise ValueError(f"Input path '{input_path}' is not a directory or audio file")
 
     # get list of ClassInfo objects
     def _get_class_info_list(self):
@@ -194,7 +217,7 @@ class Initializer(BaseClass):
         model_paths = sorted(glob.glob(os.path.join(cfg.misc.main_ckpt_folder, "*.ckpt")))
         if len(model_paths) == 0:
             logging.error(f"Error: no checkpoints found in {cfg.misc.main_ckpt_folder}")
-            quit()
+            raise FileNotFoundError(f"No checkpoints found in {cfg.misc.main_ckpt_folder}")
 
         model = main_model.MainModel.load_from_checkpoint(model_paths[0], map_location=torch.device(self.device))
         class_names = model.train_class_names
@@ -267,12 +290,12 @@ class Initializer(BaseClass):
                 expected_column_names = ['filename', 'latitude', 'longitude', 'recording_date']
                 if len(dataframe.columns) != len(expected_column_names):
                     logging.error(f"Error: file {self.filelist} has {len(dataframe.columns)} columns but {len(expected_column_names)} were expected.")
-                    quit()
+                    raise ValueError(f"{self.filelist} has {len(dataframe.columns)} columns but {len(expected_column_names)} expected")
 
                 for i, column_name in enumerate(dataframe.columns):
                     if column_name != expected_column_names[i]:
                         logging.error(f"Error: file {self.filelist}, column {i} is {column_name} but {expected_column_names[i]} was expected.")
-                        quit()
+                        raise ValueError(f"{self.filelist} column {i} is {column_name} but {expected_column_names[i]} expected")
 
                 self.filelist_dict = {}
                 for i, row in dataframe.iterrows():
@@ -282,7 +305,7 @@ class Initializer(BaseClass):
                 return
             else:
                 logging.error(f"Error: file {self.filelist} not found.")
-                quit()
+                raise FileNotFoundError(self.filelist)
 
         # case 3: global location/date parameters
         if self.date_str == 'file':
@@ -291,7 +314,7 @@ class Initializer(BaseClass):
             self.week_num = self._get_week_num_from_date_str(self.date_str)
             if self.week_num is None:
                 logging.error(f'Error: invalid date string: {self.date_str}')
-                quit()
+                raise ValueError(f"Invalid date string '{self.date_str}'")
 
         # process any region/latitude/longitude arguments, setting self.use_counties
         # to the list of relevant eBird counties
@@ -312,7 +335,7 @@ class Initializer(BaseClass):
                 logging.error(f'Error: no eBird county found matching given latitude and longitude')
             else:
                 logging.error(f'Error: no eBird county found matching given region')
-            quit()
+            raise ValueError("No matching eBird county found for provided location")
         elif len(self.use_counties) == 1:
             logging.info(f'Matching species in {self.use_counties[0].name} ({self.use_counties[0].code})')
         else:
@@ -341,6 +364,7 @@ class Initializer(BaseClass):
                     file_info.week_num = self._get_week_num_from_date_str(date_str)
                     if file_info.week_num is None:
                         logging.error(f'Error: invalid date string: {self.date_str} extracted from {file_info.file_name}')
+                        raise ValueError(f"Invalid date string extracted from {file_info.file_name}")
 
     def run(self):
         # collect all the basic info
@@ -389,7 +413,7 @@ class Analyzer(BaseClass):
 
         if self.start_seconds is not None and self.end_seconds is not None and self.end_seconds < self.start_seconds + cfg.audio.segment_len:
                 logging.error(f"Error: end time must be >= start time + {cfg.audio.segment_len} seconds")
-                quit()
+                raise ValueError(f"End time must be >= start time + {cfg.audio.segment_len} seconds")
 
         if self.end_seconds is not None:
             self.end_seconds -= cfg.audio.segment_len # convert from end of last segment to start of last segment for processing
@@ -732,9 +756,9 @@ class Analyzer(BaseClass):
                                 curr_time += cfg.audio.segment_len
 
                             self.offsets_with_labels[curr_time] = 1
-        except:
-            logging.error(f"Unable to write file {output_path}")
-            quit()
+        except OSError as exc:
+            logging.error(f"Unable to write file {output_path}: {exc}")
+            raise
 
     def _save_embeddings(self, file_path):
         embedding_list = []
@@ -864,7 +888,7 @@ class Analyzer(BaseClass):
             self.model_paths = sorted(glob.glob(os.path.join(cfg.misc.main_ckpt_folder, "*.onnx")))
             if len(self.model_paths) == 0:
                 logging.error(f"Error: no ONNX checkpoints found in {cfg.misc.main_ckpt_folder}")
-                quit()
+                raise FileNotFoundError(f"No ONNX checkpoints found in {cfg.misc.main_ckpt_folder}")
 
             import openvino as ov
             core = ov.Core()
@@ -881,7 +905,7 @@ class Analyzer(BaseClass):
             self.model_paths = sorted(glob.glob(os.path.join(cfg.misc.main_ckpt_folder, "*.ckpt")))
             if len(self.model_paths) == 0:
                 logging.error(f"Error: no checkpoints found in {cfg.misc.main_ckpt_folder}")
-                quit()
+                raise FileNotFoundError(f"No checkpoints found in {cfg.misc.main_ckpt_folder}")
 
             self.models = []
             for model_path in self.model_paths:

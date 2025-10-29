@@ -9,10 +9,12 @@ wildtrax/*
 .venv
 *.pyc
 __pycache__/
+.ipynb_checkpoints/
 *.egg-info/
 build/
 dist/
 .pytest_cache/
 .coverage
-recordings/out/
+recordings/out*/
+examples/out*/
 model.txt

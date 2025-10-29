@@ -47,6 +47,29 @@ def _perch_module():
     return perch_module
 
 
+def _section_dict(section) -> dict:
+    """Return a best-effort mapping of configuration attributes."""
+    if is_dataclass(section):
+        dataclass_fields = getattr(section, "__dataclass_fields__", {})
+        if dataclass_fields:
+            return {name: getattr(section, name) for name in dataclass_fields.keys()}
+        try:
+            values = asdict(section)
+            if values:
+                return values
+        except TypeError:
+            pass
+
+    values = {}
+    for attr in dir(section):
+        if attr.startswith("_"):
+            continue
+        value = getattr(section, attr)
+        if callable(value):
+            continue
+        values[attr] = value
+    return values
+
 @app.command()
 def version() -> None:
     """Print the installed HawkEars version."""
@@ -217,10 +240,7 @@ def show_config(name: str = typer.Argument("current", help="Config name or 'curr
 
     for section_name in ("audio", "train", "infer", "misc"):
         section = getattr(config_obj, section_name)
-        if is_dataclass(section):
-            values = asdict(section)
-        else:
-            values = vars(section)
+        values = _section_dict(section)
         for field, value in values.items():
             table.add_row(section_name, field, str(value))
     console.print(table)

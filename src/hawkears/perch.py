@@ -52,7 +52,7 @@ class Analyzer:
             return [input_path]
         else:
             logging.error(f"Error: {input_path} is not a directory or an audio file")
-            quit()
+            raise ValueError(f"Input path '{input_path}' is not a directory or audio file")
 
     def _analyze_file(self, file_path):
         logging.info(f"Analyzing {file_path}")
@@ -85,9 +85,9 @@ class Analyzer:
                 for label in labels:
                     file.write(f'{label.start_time:.2f}\t{label.end_time:.2f}\t{label.class_code};{label.score:.2f}\n')
 
-        except:
-            logging.error(f"Unable to write file {output_path}")
-            quit()
+        except OSError as exc:
+            logging.error(f"Unable to write file {output_path}: {exc}")
+            raise
 
     def run(self):
         self.species_info = {}

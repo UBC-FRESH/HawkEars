@@ -94,6 +94,16 @@ The Typer CLI keeps the most common researcher workflows within a single entry p
 
 Use `--help` on any command to see the full set of options and defaults.
 
+### Examples
+
+Hands-on guides for both the CLI and Python API now live under `examples/`:
+
+- `examples/run_quick_analysis.sh` — smoke-test the CLI against the bundled demo recording.
+- `examples/api_batch_inference.py` — call the analysis pipeline from Python and inspect the generated CSV with pandas.
+- `examples/notebooks/hawkears_parameter_tuning.ipynb` — exploratory notebook that re-runs inference, explores the output table, and visualises top labels.
+
+Run shell scripts with `bash` and Python scripts with the interpreter from your HawkEars virtual environment. If you execute the notebook, install Jupyter + widgets support first, e.g. `pip install jupyterlab ipywidgets`.
+
 ## Limitations
 Some bird species are difficult to identify by sound alone. This includes mimics, for obvious reasons, which is why Northern Mockingbird is not currently included in the species list. European Starlings are included, but often mimic other birds and are therefore sometimes challenging to identify.
 
