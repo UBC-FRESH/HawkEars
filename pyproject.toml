@@ -1,0 +1,59 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "hawkears"
+version = "1.0.8.dev0"
+description = "Regional avian acoustic classifier and tooling"
+readme = "README.md"
+requires-python = ">=3.10"
+license = {text = "MIT"}
+authors = [{name = "UBC FRESH Lab"}]
+keywords = ["bioacoustics", "birds", "machine-learning", "pytorch"]
+classifiers = [
+  "Programming Language :: Python :: 3",
+  "License :: OSI Approved :: MIT License",
+  "Topic :: Scientific/Engineering :: Artificial Intelligence",
+]
+dependencies = [
+  "librosa==0.11.0",
+  "matplotlib==3.10.5",
+  "numpy==2.1.0",
+  "opencv-python==4.12.0.88",
+  "pandas==2.2.3",
+  "pyarrow==21.0.0",
+  "pytorch_lightning==2.5.2",
+  "scipy==1.16.1",
+  "scikit-image==0.25.2",
+  "scikit-learn==1.7.1",
+  "tensorboard==2.20.0",
+  "timm==1.0.15",
+  "torch==2.7.1",
+  "torchaudio==2.7.1",
+  "torchmetrics==1.8.0",
+  "torchvision==0.22.1",
+  "pyyaml>=6.0",
+  "typer>=0.9",
+  "rich>=13.7",
+]
+
+[project.scripts]
+hawkears = "hawkears.cli.main:app"
+
+[project.optional-dependencies]
+dev = [
+  "pytest>=8.0.0",
+  "black>=24.0.0",
+  "ruff>=0.6.0",
+]
+
+[tool.setuptools]
+include-package-data = true
+package-dir = {"" = "src"}
+
+[tool.setuptools.package-data]
+hawkears = ["VERSION"]
+
+[tool.setuptools.packages.find]
+where = ["src"]

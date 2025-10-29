@@ -21,22 +21,28 @@ doi = {https://doi.org/10.1016/j.ecoinf.2025.103122},
 
 To install HawkEars on Linux or Windows:
 
-1.	Install [Python 3](https://www.python.org/downloads/), if you do not already have it installed.
-2.	Install git.
-3.  Type
+1.	Install [Python 3](https://www.python.org/downloads/) (3.10 or newer) and git if you do not already have them installed.
+2.	Clone the repository and change into the project directory:
 
 ```
- git clone https://github.com/jhuus/HawkEars
- cd HawkEars
+git clone https://github.com/jhuus/HawkEars
+cd HawkEars
 ```
 
-4.	Install required Python libraries:
+3.	(Optional) create and activate a virtual environment.
+4.	Install HawkEars in editable mode so the Python package and CLI are available:
 
 ```
-pip install -r requirements.txt
+pip install -e .
 ```
 
-5. If you have a [CUDA-compatible NVIDIA GPU](https://developer.nvidia.com/cuda-gpus), such as a Geforce RTX, you can gain a major performance improvement by installing [CUDA](https://docs.nvidia.com/cuda/). If you have an Apple Metal processor, such as an M1 or M2, no CUDA installation is needed. If you have an Intel or AMD processor without a GPU, you can improve inference performance significantly by installing Intel OpenVINO ("pip install openvino"). It will be detected automatically and used by the analyze.py script.
+   To install the development tooling (ruff, pytest, black, …) add the `dev` extra:
+
+```
+pip install -e .[dev]
+```
+
+5. If you have a [CUDA-compatible NVIDIA GPU](https://developer.nvidia.com/cuda-gpus), such as a Geforce RTX, you can gain a major performance improvement by installing [CUDA](https://docs.nvidia.com/cuda/). If you have an Apple Metal processor, such as an M1 or M2, no CUDA installation is needed. If you have an Intel or AMD processor without a GPU, you can improve inference performance significantly by installing Intel OpenVINO ("pip install openvino"). It will be detected automatically and used by the `hawkears analyze` CLI.
 
 6. If you plan to train your own models, you will need to install SQLite. On Windows, follow [these instructions](https://www.sqlitetutorial.net/download-install-sqlite/). On Linux, type:
 
@@ -45,25 +51,25 @@ sudo apt install sqlite3
 ```
 
 ## Analyzing Field Recordings
-To run analysis (aka inference), type:
+To run analysis (aka inference), use the Typer-based CLI:
 
 ```
-python analyze.py -i <input path> -o <output path>
+hawkears analyze <input path> --output <output path>
 ```
 
 The input path can be a directory or a reference to a single audio file, but the output path must be a directory, where the generated Audacity label files will be stored. If no output directory is specified, output will be saved in the input directory. As a quick first test, try:
 
 ```
-python analyze.py -i recordings
+hawkears analyze recordings
 ```
 
-This will analyze the recording(s) included in the test directory. There are also a number of optional arguments, which you can review by typing:
+This will analyze the recording(s) included in the test directory. There are also a number of optional arguments, which you can review by running:
 
 ```
-python analyze.py -h
+hawkears analyze --help
 ```
 
-Additional arguments include options for specifying latitude and longitude (or region) and recording date. These are useful for reducing false positives. Classes listed (by common name) in data/ignore.txt are ignored during analysis. By default it includes all the non-bird classes and none of the bird classes.
+Additional options include specifying latitude and longitude (or an eBird region) and the recording date. These are useful for reducing false positives. Classes listed (by common name) in `data/ignore.txt` are ignored during analysis. By default it includes all the non-bird classes and none of the bird classes.
 
 If you don't have access to additional recordings for testing, one good source is [xeno-canto](https://xeno-canto.org/). Recordings there are generally single-species, however, and therefore somewhat limited. One source of true field recordings, generally with multiple species, is the [Hamilton Bioacoustics Field Recordings](https://archive.org/details/hamiltonbioacousticsfieldrecordings).
 
@@ -71,11 +77,22 @@ After running analysis, you can view the output by opening an audio file in Auda
 
 ![](images/audacity-labels.png)
 
-By default, species are identified using [4-letter banding codes](https://www.birdpop.org/pages/birdSpeciesCodes.php), but common names can be shown instead using the "-b 0" argument. The numeric suffix on each label is a prediction score, which is not the same as a statistical probability.
+By default, species are identified using [4-letter banding codes](https://www.birdpop.org/pages/birdSpeciesCodes.php), but common names can be shown instead by passing the `--common-names` flag. The numeric suffix on each label is a prediction score, which is not the same as a statistical probability.
 
 To show spectrograms by default in Audacity, click Edit / Preferences / Tracks and set Default View Mode = Spectrogram. You can modify the spectrogram settings under Edit / Preferences / Tracks / Spectrograms.
 
 You can click a label to view or listen to that segment. You can also edit a label if a bird is misidentified, or delete and insert labels, and then export the edited label file for use as input to another process. Label files are simple text files and easy to process for data analysis purposes.
+
+## Command Line Interface Overview
+
+The Typer CLI keeps the most common researcher workflows within a single entry point:
+
+- `hawkears analyze <input>` — batch inference with support for location/date filters, filter banks, embeddings, and CSV export.
+- `hawkears train --config <name>` — launch PyTorch Lightning training runs using the packaged configuration presets.
+- `hawkears perch <input>` — run the external Google Perch classifier and emit HawkEars-compatible label tracks.
+- `hawkears config list|show` — inspect the available configuration presets and the currently active parameters.
+
+Use `--help` on any command to see the full set of options and defaults.
 
 ## Limitations
 Some bird species are difficult to identify by sound alone. This includes mimics, for obvious reasons, which is why Northern Mockingbird is not currently included in the species list. European Starlings are included, but often mimic other birds and are therefore sometimes challenging to identify.
@@ -84,7 +101,7 @@ Some bird species are difficult to identify by sound alone. This includes mimics
 [Here is a detailed description](creating_your_own_classifier.md) of how to create your own classifier using HawkEars.
 
 ## Troubleshooting
-If analyze.py terminates unexpectedly, it probably ran out of system resources, such as video RAM. To reduce resource usage, add the "--threads 1" parameter. If it still crashes, try reducing the block_size parameter in core/base_config.py.
+If `hawkears analyze` terminates unexpectedly it probably ran out of system resources, such as video RAM. To reduce resource usage, add the `--threads 1` option. If it still crashes, try reducing the `block_size` parameter in `core/base_config.py`.
 
 ## User Feedback
 If you have any problems during installation or usage, please post an issue here. We would also appreciate any enhancement requests or examples of false positives or false negatives, which can also be posted as issues.

@@ -6,3 +6,13 @@ logs/*
 test-*
 tools/_*.*
 wildtrax/*
+.venv
+*.pyc
+__pycache__/
+*.egg-info/
+build/
+dist/
+.pytest_cache/
+.coverage
+recordings/out/
+model.txt
